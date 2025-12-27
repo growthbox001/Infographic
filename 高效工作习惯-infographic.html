@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>高效工作的5个习惯 - Infographic</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; }
+    #container { width: 100%; height: 100%; }
+  </style>
+</head>
+<body>
+  <div id="container"></div>
+  <script src="https://unpkg.com/@antv/infographic@latest/dist/infographic.min.js"></script>
+  <script>
+    const svgTextCache = new Map();
+    const pendingRequests = new Map();
+
+    AntVInfographic.registerResourceLoader(async (config) => {
+      const { data, scene } = config;
+      try {
+        const key = `${scene}::${data}`;
+        let svgText;
+
+        if (svgTextCache.has(key)) {
+          svgText = svgTextCache.get(key);
+        } else if (pendingRequests.has(key)) {
+          svgText = await pendingRequests.get(key);
+        } else {
+          const fetchPromise = (async () => {
+            try {
+              let url;
+              if (scene === 'icon') {
+                url = `https://api.iconify.design/${data}.svg`;
+              } else if (scene === 'illus') {
+                url = `https://raw.githubusercontent.com/balazser/undraw-svg-collection/refs/heads/main/svgs/${data}.svg`;
+              } else return null;
+
+              if (!url) return null;
+
+              const response = await fetch(url, { referrerPolicy: 'no-referrer' });
+              if (!response.ok) return null;
+
+              const text = await response.text();
+              if (!text || !text.trim().startsWith('<svg')) return null;
+
+              svgTextCache.set(key, text);
+              return text;
+            } catch (fetchError) {
+              return null;
+            }
+          })();
+
+          pendingRequests.set(key, fetchPromise);
+          try {
+            svgText = await fetchPromise;
+          } finally {
+            pendingRequests.delete(key);
+          }
+        }
+
+        if (!svgText) return null;
+        return AntVInfographic.loadSVGResource(svgText);
+      } catch (error) {
+        return null;
+      }
+    });
+  </script>
+  <script>
+    const infographic = new AntVInfographic.Infographic({
+      container: '#container',
+      width: '100%',
+      height: '100%',
+    });
+
+    infographic.render(`
+infographic sequence-stairs-front-pill-badge
+data
+  title 高效工作的5个习惯
+  desc 提升效率，成就更好的自己
+  items
+    - label 早起规划
+      desc 每天早晨花10分钟规划当天任务
+      icon mdi/weather-sunset-up
+    - label 专注时间
+      desc 使用番茄工作法，保持25分钟深度专注
+      icon mdi/timer-sand
+    - label 优先级排序
+      desc 先完成最重要的事，避免被琐事淹没
+      icon mdi/format-list-numbered
+    - label 定期休息
+      desc 每工作1小时休息5-10分钟，保持精力
+      icon mdi/coffee
+    - label 复盘总结
+      desc 每日结束前回顾成果，持续优化
+      icon mdi/notebook-check
+theme
+  palette #6366f1 #8b5cf6 #a855f7 #d946ef #ec4899
+`);
+  </script>
+</body>
+</html>
